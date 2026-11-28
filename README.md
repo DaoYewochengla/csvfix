@@ -2,6 +2,10 @@
 
 > Clean messy Excel/CSV files in one command.
 
+**Try it without installing anything:** <https://daoyewochengla.github.io/csvfix/clean.html>
+— the same cleaning rules running in the browser, 100% client-side (your file is never uploaded).
+CSV only; use the CLI below for `.xlsx` workbooks.
+
 Real-world spreadsheets break naive parsers. `csvfix` handles the usual suspects:
 
 | Problem | What csvfix does |

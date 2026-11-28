@@ -43,10 +43,15 @@ def read_csv_any(path):
             last = e
     if text is None:
         raise RuntimeError(f"cannot decode {path}: {last}")
-    rows = [r for r in _csv.reader(text.splitlines()) if any(c.strip() for c in r)]
+    rows, blank = [], 0
+    for r in _csv.reader(text.splitlines()):
+        if any(c.strip() for c in r):
+            rows.append(r)
+        else:
+            blank += 1
     width = max((len(r) for r in rows), default=0)
     padded = [r + [None] * (width - len(r)) for r in rows]
-    return pd.DataFrame(padded, dtype=object), used
+    return pd.DataFrame(padded, dtype=object), used, blank
 
 
 def unmerge(df, merged_ranges):
@@ -138,8 +143,9 @@ def coerce(df):
 def clean_frame(raw, dedupe=True):
     """raw: DataFrame read with header=None -> (clean_df, stats dict)."""
     stats = {"rows_in": 0, "rows_out": 0, "blank_rows": 0, "dup_rows": 0, "cols": 0}
-    df = raw.copy()
-    df = df.dropna(how="all").dropna(axis=1, how="all")
+    df = raw.copy().dropna(axis=1, how="all")
+    stats["blank_rows"] = int(df.isna().all(axis=1).sum())
+    df = df.dropna(how="all")
     stats["rows_in"] = len(df)
     if df.empty:
         return df, stats
@@ -169,9 +175,9 @@ def clean_frame(raw, dedupe=True):
     body = body.replace({"": None, "nan": None, "None": None, "-": None})
     body = body.dropna(how="all")
 
-    n_before = len(body)
-    body = body.drop_duplicates()
-    stats["dup_rows"] = n_before - len(body)
+    stats["dup_rows"] = int(body.duplicated().sum())
+    if dedupe:
+        body = body.drop_duplicates()
 
     body = coerce(body)
     stats["rows_out"] = len(body)
@@ -204,8 +210,9 @@ def clean_excel(path, out_path, sheets=None, dedupe=True):
 
 
 def clean_csv(path, out_path, dedupe=True):
-    raw, enc = read_csv_any(path)
+    raw, enc, blank = read_csv_any(path)
     df, st = clean_frame(raw, dedupe=dedupe)
+    st["blank_rows"] += blank
     st["sheet"] = f"{os.path.basename(path)} ({enc})"
     with pd.ExcelWriter(out_path, engine="openpyxl") as w:
         df.to_excel(w, sheet_name="clean", index=False)

@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>csvfix — clean messy CSV in your browser (no upload)</title>
+<meta name="description" content="Paste or drop a messy CSV. Detects the real header row, decodes GBK/GB18030, pads ragged rows, drops blank/repeat-header rows, coerces numbers only when safe. 100% client-side — your file never leaves the browser.">
+<style>
+  :root{--bg:#fbfaf8;--fg:#1d1b19;--mut:#6b665f;--line:#e3ded6;--acc:#1f6f4a;--warn:#a8442a;--card:#fff}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,"Noto Sans SC",sans-serif}
+  header{border-bottom:1px solid var(--line);background:var(--card)}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+  header .wrap{padding:14px 20px;display:flex;gap:14px;align-items:baseline;flex-wrap:wrap}
+  header b{font-size:17px}
+  header a{color:var(--mut);text-decoration:none;font-size:13px}
+  header a:hover{color:var(--fg)}
+  h1{font-size:26px;line-height:1.25;margin:26px 0 6px}
+  .sub{color:var(--mut);margin:0 0 20px;max-width:70ch}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin:0 0 16px}
+  #drop{border:2px dashed var(--line);border-radius:10px;padding:26px;text-align:center;color:var(--mut);cursor:pointer;background:var(--card)}
+  #drop.over{border-color:var(--acc);color:var(--acc)}
+  #drop b{color:var(--fg)}
+  textarea{width:100%;min-height:110px;font:12px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace;border:1px solid var(--line);border-radius:8px;padding:10px;resize:vertical;background:#fff}
+  .opts{display:flex;gap:18px;flex-wrap:wrap;margin:12px 0 0;font-size:13px;color:var(--mut)}
+  .opts label{display:flex;gap:6px;align-items:center;cursor:pointer}
+  button{font:inherit;font-weight:600;border:1px solid var(--acc);background:var(--acc);color:#fff;border-radius:8px;padding:9px 16px;cursor:pointer}
+  button.ghost{background:#fff;color:var(--acc)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:0 0 14px}
+  .stat{border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:#fff}
+  .stat b{display:block;font-size:20px;line-height:1.2}
+  .stat span{font-size:12px;color:var(--mut)}
+  .tbl{overflow:auto;border:1px solid var(--line);border-radius:8px;background:#fff;max-height:460px}
+  table{border-collapse:collapse;font:12.5px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:nowrap}
+  th,td{border-bottom:1px solid #f0ece6;padding:5px 9px;text-align:left;vertical-align:top}
+  th{position:sticky;top:0;background:#f7f4ef;font-weight:600}
+  td.num{text-align:right}
+  .log{font:12.5px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;color:var(--fg);margin:0;padding-left:18px}
+  .log li{margin:2px 0}
+  .log .no{color:var(--mut)}
+  .note{font-size:12.5px;color:var(--mut);margin:10px 0 0}
+  .hide{display:none}
+  footer{border-top:1px solid var(--line);margin-top:28px;padding:18px 0 40px;color:var(--mut);font-size:13px}
+  code{background:#f2efe9;padding:1px 5px;border-radius:4px;font-size:12.5px}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <b>csvfix</b>
+  <a href="./">home</a>
+  <a href="https://github.com/DaoYewochengla/csvfix">source</a>
+  <a href="https://github.com/DaoYewochengla/csvfix/issues/new">report a bug</a>
+  <span style="margin-left:auto;font-size:12px;color:#8a847c">runs offline · nothing is uploaded</span>
+</div></header>
+
+<div class="wrap">
+<h1>Clean a messy CSV in your browser</h1>
+<p class="sub">Drop a file or paste text. csvfix finds the real header row, decodes GBK/GB18030, pads ragged
+rows, drops blank and repeated-header rows, and converts numbers to numbers — but only when it is safe.
+No server, no upload, no account.</p>
+
+<div class="card">
+  <div id="drop">Drop a <b>.csv</b> / <b>.txt</b> here, or <b>click to choose</b> a file<br>
+    <span style="font-size:12px">(.xlsx is not read here — use the CLI for workbooks)</span></div>
+  <input id="file" type="file" accept=".csv,.txt,text/csv,text/plain" class="hide">
+  <p class="note">…or paste raw CSV:</p>
+  <textarea id="raw" placeholder="Order, Customer ,Amount
+2026-01,  Ann Lee ,&quot;1,200.50&quot;
+2026-01, Ann Lee,1,200.50
+2026-02,Bob , ￥340
+"></textarea>
+  <div class="opts">
+    <label><input type="checkbox" id="o_trim" checked> trim whitespace</label>
+    <label><input type="checkbox" id="o_dedupe"> drop duplicate rows</label>
+    <label><input type="checkbox" id="o_blank" checked> drop empty rows/cols</label>
+    <label><input type="checkbox" id="o_num" checked> numbers → numbers</label>
+  </div>
+  <div class="row">
+    <button id="go">Clean it</button>
+    <button id="dl" class="ghost" disabled>Download clean .csv</button>
+    <button id="demo" class="ghost">Load a messy example</button>
+  </div>
+</div>
+
+<div id="out" class="hide">
+  <div class="stats" id="stats"></div>
+  <div class="card">
+    <b style="font-size:14px">What changed</b>
+    <ul class="log" id="log"></ul>
+  </div>
+  <div class="card" style="padding:0;overflow:hidden">
+    <div class="tbl" id="preview"></div>
+  </div>
+  <p class="note" id="more"></p>
+</div>
+
+<footer>
+  csvfix is MIT-licensed. The CLI version also handles multi-sheet <code>.xlsx</code>, merged header cells and
+  writes a <code>clean_report</code> sheet: <a href="https://github.com/DaoYewochengla/csvfix">github.com/DaoYewochengla/csvfix</a>.
+  Need a one-off cleanup you don't want to do by hand? There's a paid option on the <a href="./">home page</a>.
+</footer>
+</div>
+
+<script>
+(function(){
+"use strict";
+var $=function(id){return document.getElementById(id)};
+
+/* ---------- encoding ---------- */
+function decode(buf){
+  var bytes=new Uint8Array(buf), tries=[];
+  if(bytes[0]===0xEF&&bytes[1]===0xBB&&bytes[2]===0xBF) tries.push(['utf-8',bytes.subarray(3),'UTF-8 with BOM']);
+  tries.push(['utf-8',bytes,'UTF-8'],['gb18030',bytes,'GBK/GB18030']);
+  for(var i=0;i<tries.length;i++){
+    try{
+      var txt=new TextDecoder(tries[i][0],{fatal:true}).decode(tries[i][1]);
+      if(txt && !/\uFFFD/.test(txt)) return {text:txt,enc:tries[i][2]};
+    }catch(e){}
+  }
+  return {text:new TextDecoder('utf-8').decode(bytes),enc:'UTF-8 (lossy)'};
+}
+
+/* ---------- csv parse ---------- */
+function detectDelim(text){
+  var lines=text.split(/\r?\n/).filter(function(l){return l.trim().length>0}).slice(0,5);
+  if(!lines.length) return ',';
+  var cands=[',',';','\t','|'],best=',',bs=-1;
+  cands.forEach(function(d){
+    var n=0;
+    lines.forEach(function(line){
+      var inq=false;
+      for(var i=0;i<line.length;i++){var c=line[i];
+        if(c==='"') inq=!inq;
+        else if(c===d&&!inq) n++;
+      }
+    });
+    if(n>bs){bs=n;best=d}
+  });
+  return bs>0?best:',';
+}
+function parseCSV(text,delim){
+  var rows=[],row=[],field='',inq=false,i=0,c,n=text.length;
+  while(i<n){
+    c=text[i];
+    if(inq){
+      if(c==='"'){
+        if(text[i+1]==='"'){field+='"';i+=2;continue}
+        inq=false;i++;continue;
+      }
+      field+=c;i++;continue;
+    }
+    if(c==='"'){inq=true;i++;continue}
+    if(c===delim){row.push(field);field='';i++;continue}
+    if(c==='\r'){i++;continue}
+    if(c==='\n'){row.push(field);field='';rows.push(row);row=[];i++;continue}
+    field+=c;i++;
+  }
+  if(field.length||row.length){row.push(field);rows.push(row)}
+  return rows.filter(function(r){return !(r.length===1&&r[0].trim()==='')});
+}
+
+/* ---------- helpers ---------- */
+function isBlank(s){return s==null||String(s).trim()===''}
+function num(s){
+  var t=String(s).trim();
+  if(!t) return null;
+  t=t.replace(/^"+|"+$/g,'').trim();                       // unwrap stray quotes from bad exports
+  if(!t) return null;
+  if(/^\d{7,}$/.test(t)||/^0\d+$/.test(t)) return null;    // ids / phones / zip: keep as text
+  var neg=false;
+  if(/^\(.*\)$/.test(t)){neg=true;t=t.slice(1,-1)}
+  t=t.replace(/^[\$€£¥￥]\s*/,'').replace(/\s*[\$€£¥￥]$/,'');
+  var pct=false;
+  if(/%$/.test(t)){pct=true;t=t.slice(0,-1)}
+  t=t.replace(/,/g,'').replace(/\s/g,'');
+  if(!/^[-+]?\d*\.?\d+$/.test(t)) return null;
+  var v=parseFloat(t);
+  if(!isFinite(v)) return null;
+  return {v:neg?-v:v,pct:pct};
+}
+var TEXTISH=/^(phone|tel|mobile|zip|postal|id|code|sku|account|acct|card|isin|phone_no|电话|手机|身份证|账号|编号|邮编|卡号|税号)/i;
+function textSafe(name){return TEXTISH.test(String(name).replace(/[\s_\-\/]+/g,''))}
+function looksLikeZeroPadded(col){ // keep codes/phones as text
+  var hits=0,tot=0;
+  col.forEach(function(s){if(isBlank(s))return;tot++;
+    if(/^\d{7,}$/.test(String(s).trim())||/^0\d+/.test(String(s).trim()))hits++});
+  return tot>0&&hits/tot>=0.6;
+}
+
+/* ---------- header detection ---------- */
+function scoreHeader(row){
+  var cells=row.map(function(c){return String(c||'').trim()});
+  var filled=cells.filter(function(c){return c!==''}).length;
+  if(filled<2) return -1;
+  var uniq={},dupe=0,numish=0,longest=0;
+  cells.forEach(function(c){
+    if(c==='')return;
+    if(uniq[c])dupe++;uniq[c]=1;
+    if(/^[-+]?[\d.,%]+$/.test(c))numish++;
+    longest=Math.max(longest,c.length);
+  });
+  var textual=filled-numish;
+  var s=filled*1.0 + textual*1.5 - dupe*2.5 - (longest>40?3:0);
+  if(filled&&numish/filled>=0.6) s-=8;   // a row of numbers is data, not a header
+  return s;
+}
+function findHeader(rows){
+  var best=-1,bestScore=-1e9,limit=Math.min(rows.length,25);
+  for(var i=0;i<limit;i++){
+    var s=scoreHeader(rows[i]);
+    if(s>bestScore){bestScore=s;best=i}
+  }
+  return bestScore>0?best:-1;
+}
+
+/* ---------- clean ---------- */
+function clean(text,opt){
+  var notes=[];
+  var delim=detectDelim(text);
+  var rawRows=parseCSV(text,delim);
+  if(!rawRows.length) return {error:'No rows found.'};
+  notes.push([rawRows.length,'data rows read'+(delim!==','?' (delimiter: '+JSON.stringify(delim)+')':'')]);
+
+  var h=findHeader(rawRows);
+  var header,body;
+  if(h>0){header=rawRows[h].map(function(c){return String(c).trim()});body=rawRows.slice(h+1);
+    notes.push([h,'title row(s) above the header skipped']);}
+  else if(h===0){header=rawRows[0].map(function(c){return String(c).trim()});body=rawRows.slice(1);}
+  else {header=rawRows[0].map(function(_,i){return 'col'+(i+1)});body=rawRows;
+    notes.push([0,'no header row detected — columns generated']);}
+
+  // width
+  var width=Math.max(header.length,body.reduce(function(m,r){return Math.max(m,r.length)},0));
+  while(header.length<width) header.push('col'+(header.length+1));
+  // de-dup header names
+  var seen={};header=header.map(function(n,i){
+    n=n||('col'+(i+1)); if(seen[n]){seen[n]++;return n+'_'+seen[n]} seen[n]=1;return n;
+  });
+
+  var padded=0;
+  var body2=body.map(function(r){
+    if(r.length<width){padded++;var c=r.slice();while(c.length<width)c.push('');return c}
+    if(r.length>width){width=r.length;return r}
+    return r;
+  });
+  if(padded) notes.push([padded,'ragged rows padded to '+width+' columns']);
+
+  // trim
+  if(opt.trim){body2=body2.map(function(r){return r.map(function(c){return typeof c==='string'?c.trim().replace(/\s{2,}/g,' '):c})})}
+
+  // drop repeated header rows
+  var hkey=header.join('\u0001').toLowerCase();
+  var before=body2.length;
+  body2=body2.filter(function(r){return r.map(function(c){return String(c==null?'':c).trim()}).join('\u0001').toLowerCase()!==hkey});
+  if(before-body2.length) notes.push([before-body2.length,'repeated header rows removed']);
+
+  // drop empty rows
+  if(opt.blank){
+    var b2=body2.length;
+    body2=body2.filter(function(r){return r.some(function(c){return !isBlank(c)})});
+    if(b2-body2.length) notes.push([b2-body2.length,'empty rows dropped']);
+  }
+
+  // drop empty columns
+  var droppedCols=[];
+  if(opt.blank){
+    var keep=[];
+    for(var ci=0;ci<width;ci++){
+      var any=body2.some(function(r){return !isBlank(r[ci])});
+      if(any) keep.push(ci); else droppedCols.push(header[ci]);
+    }
+    if(droppedCols.length){
+      header=keep.map(function(i){return header[i]});
+      body2=body2.map(function(r){return keep.map(function(i){return r[i]===undefined?'':r[i]})});
+      width=header.length;
+      notes.push([droppedCols.length,'empty columns dropped ('+droppedCols.slice(0,6).join(', ')+(droppedCols.length>6?', …':'')+')']);
+    }
+  }
+
+  var rowKey=function(r){return r.map(function(c){
+    return String(c==null?'':c).trim().replace(/^"+|"+$/g,'').toLowerCase()}).join('\u0001')};
+
+  // dedupe
+  if(opt.dedupe){
+    var seenRow={},out=[],dupes=0;
+    body2.forEach(function(r){
+      var k=rowKey(r);
+      if(seenRow[k]){dupes++;return} seenRow[k]=1;out.push(r);
+    });
+    body2=out;
+    if(dupes) notes.push([dupes,'duplicate rows dropped']);
+  } else {
+    var seenRow2={},d=0;
+    body2.forEach(function(r){var k=rowKey(r);if(seenRow2[k])d++;seenRow2[k]=1});
+    if(d) notes.push([d,'duplicate rows found (kept — tick “drop duplicate rows”)']);
+  }
+
+  // numbers
+  var coerced=[],kept=[];
+  if(opt.num){
+    for(var k2=0;k2<width;k2++){
+      var col=body2.map(function(r){return r[k2]});
+      if(textSafe(header[k2])||looksLikeZeroPadded(col)){kept.push(header[k2]);continue}
+      var nonBlank=col.filter(function(s){return !isBlank(s)});
+      if(nonBlank.length<3) continue;
+      var parsed=nonBlank.map(num);
+      var ok=parsed.filter(function(n){return n!==null}).length;
+      if(ok/nonBlank.length<0.8) continue;
+      var pctCount=parsed.filter(function(n){return n&&n.pct}).length;
+      if(pctCount>0&&pctCount<ok) continue;               // mixed %/plain column: ambiguous, leave as text
+      body2.forEach(function(r){
+        var n=num(r[k2]);
+        if(n===null) return;
+        r[k2]=String(+(n.pct?n.v*100:n.v).toFixed(6));
+      });
+      coerced.push(header[k2]+(pctCount?' (% → ×100)':''));
+    }
+  }
+
+  return {header:header,rows:body2,notes:notes,coerced:coerced,keptText:kept,
+          read:rawRows.length,headerRow:h===0?'row 1 (auto)':(h>0?'row '+(h+1)+' (auto)':'generated')};
+}
+
+/* ---------- render ---------- */
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function render(res){
+  $('out').classList.remove('hide');
+  var stats=[['rows in',res.read],['rows out',res.rows.length],['columns',res.header.length]];
+  if(res.coerced.length) stats.push(['numeric cols',res.coerced.length]);
+  $('stats').innerHTML=stats.map(function(s){
+    return '<div class="stat"><b>'+esc(s[1])+'</b><span>'+esc(s[0])+'</span></div>'}).join('');
+
+  var html='<li class="no">header: '+esc(res.headerRow)+'</li>';
+  res.notes.forEach(function(n){html+='<li>'+esc(n[1])+'</li>'});
+  if(res.coerced.length) html+='<li>numbers converted: '+esc(res.coerced.slice(0,10).join(', '))+(res.coerced.length>10?' …':'')+'</li>';
+  if(res.keptText.length) html+='<li class="no">kept as text (ids/phones): '+esc(res.keptText.slice(0,10).join(', '))+(res.keptText.length>10?' …':'')+'</li>';
+  $('log').innerHTML=html;
+
+  var max=200;
+  var t=['<table><thead><tr>'].concat(res.header.map(function(h){return '<th>'+esc(h)+'</th>'}));
+  t.push('</tr></thead><tbody>');
+  res.rows.slice(0,max).forEach(function(r){
+    t.push('<tr>');
+    r.forEach(function(c){
+      var s=String(c==null?'':c);
+      t.push('<td'+(/^-?\d+(\.\d+)?$/.test(s)?' class="num"':'')+'>'+esc(s.length>60?s.slice(0,60)+'…':s)+'</td>');
+    });
+    t.push('</tr>');
+  });
+  t.push('</tbody></table>');
+  $('preview').innerHTML=t.join('');
+  $('more').textContent=res.rows.length>max?('Showing first '+max+' of '+res.rows.length+' rows. The download has all of them.'):'';
+  $('dl').disabled=false;
+  window.__res=res;
+}
+
+function toCSV(res){
+  var q=function(s){
+    var t=String(s==null?'':s);
+    return /[",\r\n]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t;
+  };
+  var lines=[res.header.map(q).join(',')];
+  res.rows.forEach(function(r){lines.push(r.map(q).join(','))});
+  return '\uFEFF'+lines.join('\r\n')+'\r\n';
+}
+
+var EXAMPLE=[
+'Quarterly export — Sales (raw dump)',
+'"Region","Customer","Order ID","Amount","Phone"',
+'"North","  Ann Lee ","0001234","""1,200.50""","013800123456"',
+'"North","Ann Lee","0001234","1,200.50","013800123456"',
+'"","","","",""',
+'"South","Bob  Chen","0001235","￥340","13900001234"',
+'"Region","Customer","Order ID","Amount","Phone"',
+'"South","Bob Chen","0001235","￥340","13900001234"',
+'"East","C. Diaz","0001236","1,890","13900001235"',
+'"East","C. Diaz","0001236"',
+].join('\r\n');
+
+var res=null;
+
+$('demo').onclick=function(){$('raw').value=EXAMPLE;run()};
+$('drop').onclick=function(){$('file').click()};
+$('file').onchange=function(e){var f=e.target.files[0];if(f)readFile(f)};
+['dragenter','dragover'].forEach(function(ev){$('drop').addEventListener(ev,function(e){e.preventDefault();$('drop').classList.add('over')})});
+['dragleave','drop'].forEach(function(ev){$('drop').addEventListener(ev,function(e){e.preventDefault();$('drop').classList.remove('over')})});
+$('drop').addEventListener('drop',function(e){var f=e.dataTransfer.files[0];if(f)readFile(f)});
+
+function readFile(f){
+  var r=new FileReader();
+  r.onload=function(){
+    var d=decode(r.result);
+    $('raw').value=d.text.slice(0,2000000);
+    $('drop').innerHTML='<b>'+esc(f.name)+'</b> · '+Math.round(f.size/1024)+' KB · decoded as '+esc(d.enc);
+    run();
+  };
+  r.readAsArrayBuffer(f);
+}
+
+function run(){
+  var text=$('raw').value;
+  if(!text.trim()){return}
+  var r=clean(text,{trim:$('o_trim').checked,dedupe:$('o_dedupe').checked,
+                    blank:$('o_blank').checked,num:$('o_num').checked});
+  if(r.error){alert(r.error);return}
+  res=r;render(r);
+}
+
+$('go').onclick=run;
+['o_trim','o_dedupe','o_blank','o_num'].forEach(function(id){$(id).onchange=function(){if($('raw').value.trim())run()}});
+$('dl').onclick=function(){
+  if(!res)return;
+  var blob=new Blob([toCSV(res)],{type:'text/csv;charset=utf-8'});
+  var a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='clean.csv';
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(function(){URL.revokeObjectURL(a.href)},4000);
+};
+})();
+</script>
+</body>
+</html>

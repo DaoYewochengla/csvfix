@@ -58,7 +58,7 @@ python clean.py messy.xlsx --dedupe
 
 ```
 OK  messy.xlsx -> messy_clean.xlsx
-  [Sales] rows 8 -> 4, cols 5, dropped dupes 1
+  [Sales] rows 8 -> 4, cols 5, dupes 1
 ```
 
 ## License

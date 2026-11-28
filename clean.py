@@ -244,7 +244,7 @@ def main(argv=None):
     print(f"OK  {src} -> {out}")
     for r in rep:
         print(f"  [{r['sheet']}] rows {r['rows_in']} -> {r['rows_out']}, "
-              f"cols {r['cols']}, dropped dupes {r['dup_rows']}")
+              f"cols {r['cols']}, dupes {r['dup_rows']}{'' if a.dedupe else ' (kept)'}")
     print(f"  total rows {total_in} -> {total_out}")
     return 0
 

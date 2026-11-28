@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>csvfix — clean messy Excel/CSV files</title>
+<style>
+  :root{--fg:#12161c;--mut:#5b6673;--line:#e3e8ee;--bg:#fff;--accent:#0b6b46}
+  *{box-sizing:border-box}
+  body{margin:0;font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,"Noto Sans SC",sans-serif;color:var(--fg);background:var(--bg)}
+  .wrap{max-width:760px;margin:0 auto;padding:64px 24px 96px}
+  h1{font-size:40px;line-height:1.2;margin:0 0 12px;letter-spacing:-.02em}
+  h2{font-size:21px;margin:44px 0 12px}
+  p.lead{font-size:19px;color:var(--mut);margin:0 0 32px}
+  code,pre{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
+  pre{background:#0f1419;color:#e6edf3;padding:16px 18px;border-radius:10px;overflow-x:auto;font-size:14px}
+  code{background:#f2f5f8;padding:2px 6px;border-radius:5px;font-size:.92em}
+  pre code{background:none;padding:0;color:inherit}
+  table{border-collapse:collapse;width:100%;font-size:15px}
+  th,td{border-bottom:1px solid var(--line);padding:10px 8px;text-align:left;vertical-align:top}
+  th{color:var(--mut);font-weight:600;font-size:13px;text-transform:uppercase;letter-spacing:.04em}
+  a{color:var(--accent)}
+  .tag{display:inline-block;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);border:1px solid #bfe0d1;background:#f0faf5;padding:4px 10px;border-radius:999px;margin-bottom:22px}
+  footer{margin-top:64px;color:var(--mut);font-size:14px;border-top:1px solid var(--line);padding-top:20px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="tag">open source · MIT</div>
+  <h1>csvfix</h1>
+  <p class="lead">One command to turn a broken spreadsheet into a clean table:
+  merged header cells, title rows, GBK exports, ragged CSV rows, numbers stored as
+  text, duplicated header lines, duplicate records.</p>
+
+<pre><code>pip install pandas openpyxl
+python clean.py messy.xlsx --dedupe
+# OK  messy.xlsx -&gt; messy_clean.xlsx
+#   [Sales] rows 8 -&gt; 4, cols 5, dropped dupes 1</code></pre>
+
+  <h2>What it fixes</h2>
+  <table>
+    <tr><th>Problem</th><th>Handling</th></tr>
+    <tr><td>Merged header cells</td><td>The merged value is written into every cell of the range</td></tr>
+    <tr><td>Title / note rows above the header</td><td>The real header row is picked by scoring, not by assuming row 1</td></tr>
+    <tr><td>Repeated header rows mid-file</td><td>Detected and dropped</td></tr>
+    <tr><td>GBK / GB18030 / UTF-8-BOM CSV</td><td>Encodings tried in order, first successful decode wins</td></tr>
+    <tr><td>Rows with a different number of fields</td><td>Padded instead of crashing</td></tr>
+    <tr><td><code>1,200.50</code>, <code>￥3,400</code>, <code>12.5%</code></td><td>Converted to real numbers</td></tr>
+    <tr><td>Phone numbers, IDs, zip codes</td><td>Left as text, leading zeros preserved</td></tr>
+    <tr><td>Multi-sheet workbooks</td><td>Every sheet cleaned + a <code>clean_report</code> sheet</td></tr>
+  </table>
+
+  <h2>Design rules</h2>
+  <p>Number conversion only happens when at least 80% of a column parses as numeric,
+  so free-text columns are never mangled. Columns named like <code>phone</code>,
+  <code>id</code>, <code>code</code>, <code>电话</code>, <code>身份证</code> are always
+  kept as text. Duplicate removal is opt-in (<code>--dedupe</code>).</p>
+
+  <h2>Code</h2>
+  <p><a href="https://github.com/DaoYewochengla/csvfix">github.com/DaoYewochengla/csvfix</a>
+  — MIT licensed, two dependencies, one file.</p>
+
+  <footer>
+    Built and maintained by <a href="https://github.com/DaoYewochengla">@DaoYewochengla</a>.
+  </footer>
+</div>
+</body>
+</html>

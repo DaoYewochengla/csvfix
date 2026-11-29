@@ -96,6 +96,34 @@ No server, no upload, no account.</p>
   <p class="note" id="more"></p>
 </div>
 
+<div class="card" id="service">
+  <b style="font-size:15px">If you'd rather hand the file over than fix it yourself</b>
+  <p class="note" style="margin:8px 0 6px">I build and run csvfix. <b>First file is free</b> (any size a mail attachment can carry) so you can
+  judge the output before paying anything. After that, flat fee — no hourly guessing:</p>
+  <ul class="log" style="padding-left:18px;margin:0 0 10px">
+    <li>one file — <b>$15</b></li>
+    <li>up to 10 files — <b>$60</b></li>
+    <li>an export that keeps breaking every month — <b>$25 / month</b> per report</li>
+  </ul>
+  <p class="note" style="margin:0 0 6px">What I actually take on, in the order it usually goes wrong:</p>
+  <ul class="log" style="padding-left:18px;margin:0 0 10px">
+    <li>encoding: GB18030 / Shift-JIS / mojibake → UTF-8, verified by round-trip, not by eyeballing</li>
+    <li>structure: title rows above the real header, stacked exports with repeated headers,
+        merged cells, unquoted CRLF inside cells, ragged rows</li>
+    <li>keys: phone / ID / zip / account numbers kept as text so leading zeros survive;
+        dates normalized with the ambiguous ones listed, not silently guessed</li>
+    <li>duplicates: exact and near (whitespace, case, full-width vs half-width, trailing punctuation)</li>
+  </ul>
+  <p class="note" style="margin:0 0 6px">You get back the clean file plus a short change log — what moved, what was dropped, what I wasn't sure about.
+  Nothing is guessed quietly.</p>
+  <p class="note" style="margin:0">
+    <b>How to start:</b> reply in the thread you came from, or open an issue titled
+    <a href="https://github.com/DaoYewochengla/csvfix/issues/new?title=clean%20my%20file&body=What%20the%20file%20is%20and%20what%20broke%3A">“clean my file”</a>
+    and I'll send you an address to mail the attachment to. Small one-off samples can just be pasted in the reply.
+    Payment afterwards by Gumroad or a scanned payment code — you never give me account access.
+  </p>
+</div>
+
 <footer>
   csvfix is MIT-licensed. The CLI version also handles multi-sheet <code>.xlsx</code>, merged header cells and
   writes a <code>clean_report</code> sheet: <a href="https://github.com/DaoYewochengla/csvfix">github.com/DaoYewochengla/csvfix</a>.

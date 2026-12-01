@@ -1,0 +1,47 @@
+name: "定制 / 批量需求"
+description: "几十个文件、每天固定跑一遍、或要接进现有脚本 —— 说明情况，我按单报价"
+title: "[定制] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        先说结论：**免费工具解决不了的情况，可以按单做。**
+        流程是「你说清需求 → 我给报价和交付时间 → 我先做出结果给你看 → 满意再付款」。
+        不要在这里贴真实客户数据；用字段名 + 两行假数据说明结构就够了。
+  - type: textarea
+    id: files
+    attributes:
+      label: "文件情况"
+      description: "多少个文件、什么格式（xlsx / csv / 从哪个系统导出）、大概多少行、有没有合并单元格或乱码"
+      placeholder: "例：每月 40 个 xlsx，从用友导出，单表 3000 行左右，表头上方有一行合并标题，中文偶尔乱码"
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: "要得到什么结果"
+      description: "最终想要的文件长什么样：合并成一张？按某列汇总？清洗后导入另一个系统？"
+      placeholder: "例：40 个表按「客户编号」合并成一张，去掉重复行，金额列要能直接求和"
+    validations:
+      required: true
+  - type: dropdown
+    id: cadence
+    attributes:
+      label: "频率"
+      options:
+        - "一次性"
+        - "每月一次"
+        - "每周一次"
+        - "每天一次（需要脚本/定时）"
+    validations:
+      required: true
+  - type: input
+    id: deadline
+    attributes:
+      label: "时间要求"
+      placeholder: "例：这周五之前"
+  - type: textarea
+    id: notes
+    attributes:
+      label: "其它说明"
+      description: "可选：现有脚本、报错信息、你试过但没用的办法"

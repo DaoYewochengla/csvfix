@@ -65,6 +65,15 @@ OK  messy.xlsx -> messy_clean.xlsx
   [Sales] rows 8 -> 4, cols 5, dupes 1
 ```
 
+## Need this at scale?
+
+The free tool handles one file at a time and the common cases. If you have a
+folder of exports, a rule that has to run every day, or a pipeline to plug this
+into, open a
+[custom-work issue](https://github.com/DaoYewochengla/csvfix/issues/new?template=custom-job.yml)
+with the file shape and the result you want. You get a quote first, then a
+working result to look at before any payment.
+
 ## License
 
 MIT — see [LICENSE](LICENSE).

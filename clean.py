@@ -214,6 +214,10 @@ def clean_csv(path, out_path, dedupe=True):
     df, st = clean_frame(raw, dedupe=dedupe)
     st["blank_rows"] += blank
     st["sheet"] = f"{os.path.basename(path)} ({enc})"
+    if out_path.lower().endswith((".csv", ".tsv")):
+        df.to_csv(out_path, index=False, encoding="utf-8-sig",
+                  sep="\t" if out_path.lower().endswith(".tsv") else ",")
+        return [st]
     with pd.ExcelWriter(out_path, engine="openpyxl") as w:
         df.to_excel(w, sheet_name="clean", index=False)
         pd.DataFrame([st]).to_excel(w, sheet_name="clean_report", index=False)

@@ -151,6 +151,25 @@ function decode(buf){
   return {text:new TextDecoder('utf-8').decode(bytes),enc:'UTF-8 (lossy)'};
 }
 
+/* ---------- mojibake repair (GBK bytes decoded as latin-1: 姓名 -> ÐÕÃû) ---------- */
+function fixMoji(s){
+  if(typeof s!=='string'||!s) return s;
+  if(/[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/.test(s)) return s;   // already CJK
+  if(!/[\u0080-\u00ff]/.test(s)) return s;                            // pure ASCII
+  var encs=['gb18030','big5','utf-8'];
+  for(var e=0;e<encs.length;e++){
+    try{
+      var bytes=new Uint8Array(s.length);
+      for(var i=0;i<s.length;i++){var c=s.charCodeAt(i); if(c>255) throw 0; bytes[i]=c}
+      var t=new TextDecoder(encs[e],{fatal:true}).decode(bytes);
+      var cjk=(t.match(/[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/g)||[]).length;
+      var alpha=(t.match(/[\p{L}\p{N}]/gu)||[]).length;
+      if(cjk>=1&&cjk/Math.max(1,alpha)>=0.6) return t;
+    }catch(err){}
+  }
+  return s;
+}
+
 /* ---------- csv parse ---------- */
 function detectDelim(text){
   var lines=text.split(/\r?\n/).filter(function(l){return l.trim().length>0}).slice(0,5);
@@ -187,7 +206,8 @@ function parseCSV(text,delim){
     field+=c;i++;
   }
   if(field.length||row.length){row.push(field);rows.push(row)}
-  return rows.filter(function(r){return !(r.length===1&&r[0].trim()==='')});
+  return rows.filter(function(r){return !(r.length===1&&r[0].trim()==='')})
+             .map(function(r){return r.map(fixMoji)});
 }
 
 /* ---------- helpers ---------- */

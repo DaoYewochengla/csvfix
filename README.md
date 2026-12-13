@@ -14,6 +14,7 @@ Real-world spreadsheets break naive parsers. `csvfix` handles the usual suspects
 | Merged header cells | Propagates the merged value into every cell of the range |
 | Repeated header rows mid-file | Detected and removed |
 | GBK / GB18030 / UTF-8-BOM CSVs | Tries encodings in order, decodes the first that works |
+| Text mangled by a wrong encoding (``"ÐÕÃû"``) | Repaired cell-by-cell and in headers (`moji_fixed` in the report) |
 | Ragged CSV rows (different field counts) | Padded instead of crashing |
 | Numbers stored as text | `"1,200.50"`, `"￥3,400"`, `"12.5%"` -> real numbers |
 | Phone numbers / IDs / zip codes | Kept as **text** so leading zeros survive |
@@ -23,21 +24,45 @@ Real-world spreadsheets break naive parsers. `csvfix` handles the usual suspects
 ## Install
 
 ```bash
-pip install pandas openpyxl
+# CLI + library in one line (Python 3.9+; pulls pandas/openpyxl itself)
+pip install https://github.com/DaoYewochengla/csvfix/releases/download/v1.1.0/csvfix_toolkit-1.1.0-py3-none-any.whl
 ```
+
+## 10-second proof (mojibake)
+
+`ÐÕÃû` is what `姓名` looks like after a GBK file's bytes were decoded as
+latin-1/cp1252 and re-saved as UTF-8 — the most common way Chinese exports break.
+
+```python
+>>> from csvfix_toolkit.clean import repair_mojibake
+>>> repair_mojibake("ÐÕÃû")
+'姓名'
+```
+
+On a real file, before → after `clean_csv()`:
+
+```
+ÐÕÃû,½ð¶î,±¸×¢      ->  姓名,金额,备注
+ÕÅÈý,1234.50,ÒÑ¸¶   ->  张三,1234.5,已付        (report: "moji_fixed": 4)
+```
+
+Cells that are *not* mojibake are left alone (a CJK-ratio guard prevents false
+positives; `tests/test_mojibake.py` covers the guard cases).
 
 ## Use
 
 ```bash
 # Excel (all sheets) -> messy_clean.xlsx
-python clean.py messy.xlsx
+csvfix-clean messy.xlsx
 
 # drop duplicate rows, only one sheet
-python clean.py messy.xlsx --dedupe --sheet Sales
+csvfix-clean messy.xlsx --dedupe --sheet Sales
 
 # CSV in any encoding -> xlsx
-python clean.py export_gbk.csv -o clean.xlsx
+csvfix-clean export_gbk.csv -o clean.xlsx
 ```
+
+(From a clone, the same commands are `python clean.py ...`.)
 
 Output workbook keeps your data sheet(s) plus a `clean_report` sheet with
 rows in/out, columns kept and duplicates dropped — so you can see exactly what
